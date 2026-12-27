@@ -121,4 +121,6 @@ class MatrixEntityRow extends HTMLElement {
   }
 }
 
-customElements.define("matrix-entity-row", MatrixEntityRow);
+if (!customElements.get("matrix-entity-row")) {
+  customElements.define("matrix-entity-row", MatrixEntityRow);
+}

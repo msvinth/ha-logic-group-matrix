@@ -2,6 +2,8 @@
 
 import asyncio
 from importlib import import_module
+import json
+from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
@@ -21,6 +23,8 @@ def load_platform():
         name: Mock() for name in (
             "probatio", "pyfibaro.fibaro_device", "requests.exceptions",
             "homeassistant.components.fibaro", "homeassistant.components.light",
+            "homeassistant.components.frontend", "homeassistant.components.http",
+            "homeassistant.loader",
             "homeassistant.config_entries", "homeassistant.const", "homeassistant.core",
             "homeassistant.exceptions", "homeassistant.helpers",
             "homeassistant.helpers.entity_platform", "homeassistant.helpers.event",
@@ -35,10 +39,29 @@ def load_platform():
     modules["requests.exceptions"].RequestException = OSError
     modules["homeassistant.util"].slugify = str.lower
     with patch.dict(sys.modules, modules):
-        return import_module("custom_components.logic_group_matrix.light")
+        integration = import_module("custom_components.logic_group_matrix")
+        return integration, import_module("custom_components.logic_group_matrix.light")
 
 
-platform = load_platform()
+integration, platform = load_platform()
+
+
+class PackagingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_marketplace_bundle_registers_its_own_row(self):
+        folder = Path(integration.__file__).parent
+        manifest = json.loads((folder / "manifest.json").read_text())
+        hass = SimpleNamespace(http=AsyncMock())
+        integration.async_get_loaded_integration.return_value.version = manifest["version"]
+        await integration.async_setup(hass, {})
+        route, path = integration.StaticPathConfig.call_args.args
+        self.assertEqual(Path(path), folder / "matrix-entity-row.js")
+        self.assertTrue(Path(path).is_file())
+        hass.http.async_register_static_paths.assert_awaited_once_with(
+            [integration.StaticPathConfig.return_value]
+        )
+        integration.add_extra_js_url.assert_called_once_with(
+            hass, f"{route}?v={manifest['version']}"
+        )
 
 
 def device(number, kind, endpoint=0):

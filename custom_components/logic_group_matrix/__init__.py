@@ -1,15 +1,19 @@
 """Use an existing Home Assistant Fibaro entry for MATRIX indicators."""
 
+from pathlib import Path
 from typing import Any
 
 import probatio as vol
 
 from homeassistant.components.fibaro import FibaroController
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, service
+from homeassistant.loader import async_get_loaded_integration
 
 DOMAIN = "logic_group_matrix"
 PLATFORMS = (Platform.LIGHT,)
@@ -18,6 +22,15 @@ MatrixEntry = ConfigEntry[FibaroController]
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    # Serve only the row, once per integration rather than once per hub.
+    row = Path(__file__).with_name("matrix-entity-row.js")
+    url = f"/{DOMAIN}/{row.name}"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(url, str(row), cache_headers=False)]
+    )
+    version = async_get_loaded_integration(hass, DOMAIN).version
+    add_extra_js_url(hass, f"{url}?v={version}")
+
     service.async_register_platform_entity_service(
         hass,
         DOMAIN,

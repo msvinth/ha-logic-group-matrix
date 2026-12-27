@@ -5,26 +5,34 @@ standard **Entities** card. The row shows the backlights even when the room
 light is off. Its switch and more-info dialog control the existing Fibaro
 dimmer, never the LEDs.
 
-This first version targets **Home Assistant Core 2026.12.3**, its built-in
+This integration targets **Home Assistant Core 2026.12.3**, its built-in
 Fibaro integration and `pyfibaro` 0.8.6. No extra hub credentials, polling,
 Python packages, npm install or frontend build are required. It uses internal
 Fibaro APIs and HA's `ha-entity-toggle`; recheck compatibility after HA upgrades.
 
-## Install
+## Install with Marketplace (formerly HACS)
 
-1. Confirm the built-in **Fibaro** integration is loaded. Copy
-   [custom_components/logic_group_matrix](custom_components/logic_group_matrix)
-   into `/config/custom_components/logic_group_matrix` on HA. The manifest
-   should be directly inside that folder.
-2. Copy [matrix-entity-row.js](frontend/matrix-entity-row.js) to
-   `/config/www/matrix-entity-row.js`. Create `www` if needed.
-3. Restart Home Assistant when convenient to load the new component. Under
-   **Settings → Devices & services → Add integration**, choose **Logic Group
-   Matrix** and select your existing Fibaro hub.
-4. Under **Settings → Dashboards → ⋮ → Resources** (advanced mode), add
-   `/local/matrix-entity-row.js` as a **JavaScript module**. Refresh the browser.
-5. Add a manual card, replacing `light.room_spots` with the original dimmer's
-   entity ID:
+1. Confirm the built-in **Fibaro** integration is loaded.
+2. Open **Settings → Marketplace → Add from link**. Connect GitHub if prompted.
+   Paste `https://github.com/msvinth/ha-logic-group-matrix` and choose **Add**.
+   If asked for the type, choose **Integration**, not Dashboard.
+3. Select **Logic Group Matrix → Install**. Restart Home Assistant if prompted.
+4. Open **Settings → Devices & services → Add integration**, choose **Logic
+   Group Matrix** and select your existing Fibaro hub. Refresh the browser.
+
+The integration registers the bundled dashboard row automatically. No separate
+resource or `www` copy is needed. Updates use the same Marketplace entry.
+If upgrading from the manual 0.1.0 installation, remove the old
+`/local/matrix-entity-row.js` dashboard resource before refreshing.
+
+For an offline install, copy only
+[custom_components/logic_group_matrix](custom_components/logic_group_matrix)
+to `/config/custom_components/logic_group_matrix`, restart HA and follow step 4.
+
+## Dashboard
+
+Add a manual card, replacing `light.room_spots` with the original dimmer's
+entity ID:
 
 ```yaml
 type: entities
