@@ -29,6 +29,26 @@ For an offline install, copy only
 [custom_components/logic_group_matrix](custom_components/logic_group_matrix)
 to `/config/custom_components/logic_group_matrix`, restart HA and follow step 4.
 
+## Automation blueprint: Sunset to sunrise
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmsvinth%2Fha-logic-group-matrix%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatrix_sunset.yaml)
+
+Turn on idle button LEDs at sunset and turn them off at sunrise. Home Assistant
+uses its configured location, not a light sensor or fixed hours. Button press
+colors and room lights stay independent. Requires Logic Group Matrix **0.4.0+**
+and extended LED control (parameter 10 = 1).
+
+1. Import the [blueprint](blueprints/automation/matrix_sunset.yaml) once.
+2. Under **Settings → Automations & scenes → Blueprints**, choose **Matrix –
+   Sunset to sunrise**. Select Matrix buttons, areas or labels and set the night
+   brightness. White is the default; change the color under **Advanced**.
+3. Save one automation per group that needs a different brightness or color.
+   Avoid overlapping targets. Choose **Run actions** once to apply the current
+   period immediately, or wait for sunset, sunrise or a Home Assistant restart.
+
+Blueprints are separate from Marketplace updates. Use **Re-import blueprint**
+on the Blueprints page to update all automations based on this file.
+
 ## Dashboard
 
 ### Automatic area tiles

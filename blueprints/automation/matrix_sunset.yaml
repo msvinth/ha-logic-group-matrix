@@ -1,0 +1,68 @@
+blueprint:
+  name: Matrix – Sunset to sunrise
+  description: >-
+    Light selected Matrix buttons at sunset and switch their idle LEDs off
+    at sunrise. Room lights and button press colors are not changed.
+    Requires Logic Group Matrix 0.4.0 or later with extended LED control.
+  domain: automation
+  author: msvinth
+  source_url: https://github.com/msvinth/ha-logic-group-matrix/blob/main/blueprints/automation/matrix_sunset.yaml
+  homeassistant:
+    min_version: 2026.12.3
+  input:
+    buttons:
+      name: Matrix buttons
+      description: Select individual backlights, areas or labels.
+      selector:
+        target:
+          entity:
+            integration: logic_group_matrix
+            domain: light
+    brightness:
+      name: Night brightness
+      description: Start low. Even small values can be visible in the dark.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 255
+          step: 1
+          mode: slider
+    advanced:
+      name: Advanced
+      collapsed: true
+      input:
+        color:
+          name: Night color
+          default: [255, 255, 255]
+          selector:
+            color_rgb:
+
+mode: queued
+triggers:
+  - trigger: sun
+    event: sunset
+  - trigger: sun
+    event: sunrise
+  - trigger: homeassistant
+    event: start
+
+actions:
+  - alias: Apply the current sun period, including after a restart
+    if:
+      - condition: sun
+        after: sunset
+        before: sunrise
+    then:
+      - action: logic_group_matrix.set_backlight
+        target: !input buttons
+        data:
+          mode: passive
+          rgb_color: !input color
+          brightness: !input brightness
+    else:
+      - action: logic_group_matrix.set_backlight
+        target: !input buttons
+        data:
+          mode: passive
+          rgb_color: [0, 0, 0]
