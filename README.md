@@ -1,0 +1,106 @@
+# Logic Group Matrix for Home Assistant
+
+Add four RGB backlight entities per MATRIX ZDB5100 and a compact row for the
+standard **Entities** card. The row shows the backlights even when the room
+light is off. Its switch and more-info dialog control the existing Fibaro
+dimmer, never the LEDs.
+
+This first version targets **Home Assistant Core 2026.12.3**, its built-in
+Fibaro integration and `pyfibaro` 0.8.6. No extra hub credentials, polling,
+Python packages, npm install or frontend build are required. It uses internal
+Fibaro APIs and HA's `ha-entity-toggle`; recheck compatibility after HA upgrades.
+
+## Install
+
+1. Confirm the built-in **Fibaro** integration is loaded. Copy
+   [custom_components/logic_group_matrix](custom_components/logic_group_matrix)
+   into `/config/custom_components/logic_group_matrix` on HA. The manifest
+   should be directly inside that folder.
+2. Copy [matrix-entity-row.js](frontend/matrix-entity-row.js) to
+   `/config/www/matrix-entity-row.js`. Create `www` if needed.
+3. Restart Home Assistant when convenient to load the new component. Under
+   **Settings → Devices & services → Add integration**, choose **Logic Group
+   Matrix** and select your existing Fibaro hub.
+4. Under **Settings → Dashboards → ⋮ → Resources** (advanced mode), add
+   `/local/matrix-entity-row.js` as a **JavaScript module**. Refresh the browser.
+5. Add a manual card, replacing `light.room_spots` with the original dimmer's
+   entity ID:
+
+```yaml
+type: entities
+show_header_toggle: false
+entities:
+  - type: custom:matrix-entity-row
+    entity: light.room_spots
+    name: Lys
+    order: [1, 2, 3, 4]
+```
+
+`name` and `order` are optional. `order` lists endpoint numbers in top-left,
+top-right, bottom-left, bottom-right order. A diagonal mark means missing or
+unavailable, not off. If you rename the dimmer entity ID, reload **Logic Group
+Matrix** to refresh the association and edit the row's `entity`.
+
+## What the companion does
+
+- Groups enabled devices by Logic Group parent, requiring exactly four color
+  controllers on endpoints 1–4 and one dimmer on endpoint 5. Skips incomplete
+  or ambiguous groups. It does not change Z-Wave parameters or send commands
+  on setup.
+- Adds **Backlight 1** through **Backlight 4** to each matching parent. Existing
+  Fibaro entities are untouched. Use the new entities for LED actions. These
+  are real lights: check any automations targeting all lights or an entire
+  area if you don't want them to include backlights.
+- Uses the raw Fibaro `color` string, not `state`, `value` or `colorComponents`.
+  Black is off. RGB `(2,2,2)` is dim white, not off. Brightness is the highest
+  RGB channel and HA receives a normalized color. A brightness command scales
+  the channels rather than calling `setValue`. The last non-black color is
+  remembered in memory; an initially black light defaults to white on turn-on.
+- Subscribes to Fibaro device changes and shows accepted commands optimistically.
+  The display reflects the last known color, not an optical reading. Local
+  button-press effects and changes not reported by HC3 may not be visible.
+
+### Actions
+
+Replace the example target below with a **new Matrix backlight**, not the
+original Fibaro LED entity. Use ordinary `light.turn_off` to send black.
+
+```yaml
+action: light.turn_on
+target:
+  entity_id: light.example_backlight_1
+data:
+  rgb_color: [0, 0, 255]
+  brightness: 64
+```
+
+When parameter 10 reports `1`, the light also offers a five-second **Blink**
+effect. For a custom duration use:
+
+```yaml
+action: logic_group_matrix.blink
+target:
+  entity_id: light.example_backlight_1
+data:
+  rgb_color: [127, 0, 0]
+  interval: 0.5
+  duration: 5
+```
+
+`interval` is the time in seconds for **each** on or off phase (0.1–1.5 in
+0.1 steps). `duration` is 1–300 seconds. The fourth channel requests
+[native blinking](https://logic-group.dk/forstaa-den-udvidede-lysdiodestyring-i-matrix-zdb5100-elementor/).
+HA schedules one restore command. A new steady color supersedes it. Timers
+are not persistent: if HA or the network goes down mid-blink, send a steady
+RGB color when reconnected. Native blinking still needs verification on an HC3.
+
+## Checks
+
+Run `python3.13 -B -m unittest discover -s tests -v` for offline tests with a
+simulated HA runtime and transport. Open [tests/row.html](tests/row.html) in a
+browser for an offline row preview and checks with a stand-in toggle.
+
+For a first live check, compare one switch with the four new backlights.
+Record its original color, try a low-intensity color and restore it. Check the
+row toggle against the room light, then try a short blink and verify restoration.
+Keep a known steady color handy until confirmed on hardware.

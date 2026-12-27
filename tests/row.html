@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matrix row | Offline check</title>
+<style>
+  body { font: 14px system-ui; margin: 24px auto; padding: 0 16px; max-width: 420px; background: #f3f5f7; color: #191c21; }
+  section { padding: 12px 16px; border-radius: 14px; background: white; border: 1px solid #ddd; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #14171b; color: white; }
+    section { background: #22262b; border-color: #47494d; }
+  }
+</style>
+<section><matrix-entity-row></matrix-entity-row></section>
+<p id="result">Running checks...</p>
+<script src="../frontend/matrix-entity-row.js"></script>
+<script>
+  const row = document.querySelector("matrix-entity-row");
+  const root = row.shadowRoot;
+  const style = document.createElement("style");
+  style.textContent = `
+    ha-entity-toggle { width: 38px; height: 20px; border-radius: 14px; background: #eee; border: 1px solid #999; cursor: pointer; }
+    ha-entity-toggle::before { display: block; content: ""; width: 14px; height: 14px; border-radius: 50%; background: #666; margin: 3px; }
+    ha-entity-toggle[on] { background: #0787c4; border-color: transparent; }
+    ha-entity-toggle[on]::before { margin-left: 21px; background: white; }
+  `;
+  root.append(style);
+  const toggle = root.querySelector("ha-entity-toggle");
+  const leds = root.querySelectorAll(".led");
+  const room = {entity_id: "light.spots", state: "off", attributes: {}};
+  const config = {entity: room.entity_id, name: "Lys"};
+  const states = {[room.entity_id]: room};
+  const check = (ok, message) => { if (!ok) throw new Error(message); };
+  function update() {
+    row.hass = {states};
+    toggle.toggleAttribute("on", toggle.stateObj.state === "on");
+  }
+  row.setConfig(config);
+  update();
+  check(root.querySelectorAll(".missing").length === 4, "Missing indicators");
+  for (const i of [3, 1, 4, 2]) {
+    const entity_id = `light.key_${i}`;
+    states[entity_id] = {entity_id, state: "on", attributes: {
+      matrix_button: i, matrix_dimmer: room.entity_id, brightness: 175,
+      rgb_color: [[0, 140, 255], [0, 140, 255], [0, 226, 144], [255, 162, 0]][i - 1],
+    }};
+  }
+  update();
+  check(toggle.stateObj === room, "The native toggle must target the room light");
+  check(leds[0].getAttribute("fill") === "rgb(0,140,255)", "Map by endpoint");
+  check(leds[2].getAttribute("fill") === "rgb(0,226,144)", "Third button");
+  function change(id, state, attributes = {}) {
+    const key = `light.key_${id}`;
+    states[key] = {...states[key], state, attributes: {...states[key].attributes, ...attributes}};
+  }
+  change(1, "on", {brightness: 2});
+  change(3, "off");
+  change(4, "on", {effect: "Blink"});
+  update();
+  check(+leds[0].getAttribute("opacity") < 0.1, "Dim independently");
+  check(leds[2].getAttribute("fill") === "none", "Dark when off");
+  check(leds[3].classList.contains("blink"), "Reflect blink");
+  row.setConfig({...config, order: [4, 3, 2, 1]});
+  check(leds[0].classList.contains("blink"), "Remap the physical layout");
+  row.setConfig(config);
+  change(1, "on", {brightness: 175});
+  change(3, "on");
+  change(4, "on", {effect: "off"});
+  update();
+  let moreInfo;
+  row.addEventListener("hass-more-info", e => { moreInfo = e.detail.entityId; });
+  root.querySelector("button").click();
+  check(moreInfo === room.entity_id, "Open room details");
+  toggle.onclick = () => {
+    states[room.entity_id] = {...room, state: toggle.stateObj.state === "off" ? "on" : "off"};
+    update();
+  };
+  toggle.click();
+  check(toggle.hasAttribute("on") && toggle.offsetWidth > 0, "Visible room switch");
+  check(leds[2].getAttribute("fill") === "rgb(0,226,144)", "Toggle independent of LEDs");
+  toggle.click();
+  document.getElementById("result").textContent = "Checks passed. Simulated lights and toggle.";
+</script>
+</html>

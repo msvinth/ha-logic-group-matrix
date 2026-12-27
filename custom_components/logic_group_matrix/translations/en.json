@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Matrix backlights",
+        "description": "Discover four-button switches on an existing Fibaro hub.",
+        "data": { "hub": "Fibaro hub" }
+      }
+    },
+    "abort": {
+      "no_hub": "Set up the Fibaro integration and wait for it to load first.",
+      "already_configured": "This Fibaro hub is already configured.",
+      "no_matrix": "No complete Logic Group Matrix switches were found on this hub."
+    }
+  },
+  "services": {
+    "blink": {
+      "name": "Blink a Matrix backlight",
+      "description": "Blink locally on the switch, then restore its previous color. Requires parameter 10 = 1.",
+      "fields": {
+        "rgb_color": { "name": "Color", "description": "Channel intensity from 0 to 255." },
+        "interval": { "name": "Half-period", "description": "Seconds per on or off phase." },
+        "duration": { "name": "Duration", "description": "Seconds before restoration." }
+      }
+    }
+  }
+}
