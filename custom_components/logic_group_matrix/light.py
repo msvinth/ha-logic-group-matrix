@@ -59,6 +59,7 @@ class MatrixLight(LightEntity):
         self._led = led
         self._extended = extended
         self._attr_name = f"Backlight {led.endpoint_id}"
+        self._attr_icon = f"lgmatrix:button-{led.endpoint_id}"
         self._attr_unique_id = f"{hub.hub_serial}_{led.fibaro_id}"
         self._attr_device_info = hub.get_device_info(led)
         self._dimmer = dimmer

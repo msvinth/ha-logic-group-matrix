@@ -109,6 +109,10 @@ class MatrixTests(unittest.IsolatedAsyncioTestCase):
         )
         registry.async_get_entity_id.assert_called_with("light", "fibaro", "hc3.350")
         self.assertEqual([l._led.fibaro_id for l in lights], [301, 302, 303, 304])
+        self.assertEqual(
+            [light._attr_icon for light in lights],
+            [f"lgmatrix:button-{n}" for n in range(1, 5)],
+        )
         self.assertTrue(all(l._extended for l in lights))
         self.assertEqual(platform.discover(devices[:-1]), [])
         self.assertEqual(platform.discover(devices + [children[0]]), [])

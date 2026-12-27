@@ -2,19 +2,41 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Matrix row | Offline check</title>
+<title>Matrix tile and row | Offline check</title>
 <style>
   body { font: 14px system-ui; margin: 24px auto; padding: 0 16px; max-width: 420px; background: #f3f5f7; color: #191c21; }
   section { padding: 12px 16px; border-radius: 14px; background: white; border: 1px solid #ddd; }
+  h2 { font-size: 14px; margin: 24px 0 8px; }
+  #positions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #positions section { display: flex; align-items: center; gap: 10px; padding: 12px; }
+  #positions svg { width: 24px; height: 24px; }
+  matrix-tile { display: block; max-width: 246px; height: 120px; }
+  #result { color: #64748b; }
   @media (prefers-color-scheme: dark) {
     body { background: #14171b; color: white; }
     section { background: #22262b; border-color: #47494d; }
   }
 </style>
+<h2>Area icons</h2>
+<div id="positions"></div>
+<h2>Matrix Tile</h2>
+<matrix-tile></matrix-tile>
+<h2>Entities row</h2>
 <section><matrix-entity-row></matrix-entity-row></section>
 <p id="result">Running checks...</p>
 <script src="../custom_components/logic_group_matrix/matrix-entity-row.js"></script>
 <script>
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({mode:"open"}).innerHTML = `<style>
+        :host { border: 1px solid #ddd; border-radius: 14px; background: white; }
+        @media (prefers-color-scheme: dark) { :host { background: #22262b; border-color: #47494d; } }
+      </style><slot></slot>`;
+    }
+  });
+  const tile = document.querySelector("matrix-tile");
+  const calls = [];
   const row = document.querySelector("matrix-entity-row");
   const root = row.shadowRoot;
   const style = document.createElement("style");
@@ -32,10 +54,22 @@
   const states = {[room.entity_id]: room};
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   function update() {
-    row.hass = {states};
+    const hass = {
+      states,
+      formatEntityState: s => s.state[0].toUpperCase() + s.state.slice(1),
+      callService(domain, service, data) {
+        calls.push({domain, service, data});
+        const on = service === "toggle" ? states[room.entity_id].state !== "on" : service === "turn_on";
+        states[room.entity_id] = {...room, state: on ? "on" : "off",
+          attributes: {brightness: on ? Math.round((data.brightness_pct ?? 60) * 255 / 100) : null}};
+        update();
+      },
+    };
+    row.hass = tile.hass = hass;
     toggle.toggleAttribute("on", toggle.stateObj.state === "on");
   }
   row.setConfig(config);
+  tile.setConfig(config);
   update();
   check(root.querySelectorAll(".missing").length === 4, "Missing indicators");
   for (const i of [3, 1, 4, 2]) {
@@ -79,6 +113,55 @@
   check(toggle.hasAttribute("on") && toggle.offsetWidth > 0, "Visible room switch");
   check(leds[2].getAttribute("fill") === "rgb(0,226,144)", "Toggle independent of LEDs");
   toggle.click();
-  document.getElementById("result").textContent = "Checks passed. Simulated lights and toggle.";
+  const tileRoot = tile.shadowRoot;
+  const power = tileRoot.querySelector(".power");
+  const slider = tileRoot.querySelector("input");
+  const tileLeds = tileRoot.querySelectorAll(".led");
+  const card = window.customCards.find(c => c.type === "matrix-tile");
+  check(card, "Add card picker");
+  check(card.getEntitySuggestion({states}, "light.key_1").config.entity === room.entity_id, "Suggest the linked room");
+  check(card.getEntitySuggestion({states}, "light.other") === null, "Ignore unrelated lights");
+  check(tile.constructor.getStubConfig({states}).entity === room.entity_id, "Suggest the dimmer");
+  tile.addEventListener("hass-more-info", e => { moreInfo = e.detail.entityId; });
+  moreInfo = null;
+  tileRoot.querySelector(".details").click();
+  check(moreInfo === room.entity_id && !calls.length, "Details should not toggle");
+  power.click();
+  check(calls[0].service === "toggle" && slider.value === "60", "Sync room brightness");
+  slider.value = 28;
+  slider.dispatchEvent(new Event("input"));
+  change(2, "on", {rgb_color: [191, 95, 255]});
+  update();
+  check(slider.value === "28" && calls.length === 1, "Do not interrupt a drag or flood the hub");
+  check(tileLeds[1].getAttribute("fill") === "rgb(191,95,255)", "Independent live update");
+  slider.dispatchEvent(new Event("change"));
+  check(calls[1].service === "turn_on" && calls[1].data.brightness_pct === 28, "Set brightness");
+  slider.value = 0;
+  slider.dispatchEvent(new Event("change"));
+  check(calls[2].service === "turn_off" && tileLeds[0].getAttribute("fill") !== "none", "Zero level");
+  check(calls.every(c => c.domain === "light" && c.data.entity_id === room.entity_id), "Room target only");
+  states[room.entity_id] = {...room, state: "unavailable"};
+  update();
+  check(slider.disabled && power.disabled, "Disable controls on unavailable room");
+  states[room.entity_id] = {...room, state: "on", attributes: {brightness: 153}};
+  update();
+  async function checkIcons() {
+    const set = window.customIcons.lgmatrix;
+    const icons = await set.getIconList();
+    check(icons.length === 4, "Register all four buttons");
+    for (const [index, {name}] of icons.entries()) {
+      const icon = await set.getIcon(name);
+      const item = document.createElement("section");
+      const rgb = states[`light.key_${index + 1}`].attributes.rgb_color;
+      item.innerHTML = `<svg viewBox="0 0 24 24" fill="rgb(${rgb.join(",")})">
+        <path d="${icon.secondaryPath}" opacity=".5"/><path d="${icon.path}"/>
+        </svg> Backlight ${index + 1}`;
+      document.getElementById("positions").append(item);
+      const box = item.querySelector("path:last-child").getBBox();
+      check(box.x === 2 + index % 2 * 11 && box.y === (index < 2 ? 2 : 13), "Correct quadrant");
+    }
+    document.getElementById("result").textContent = "Checks passed. Simulated Home Assistant.";
+  }
+  checkIcons();
 </script>
 </html>

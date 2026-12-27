@@ -1,9 +1,9 @@
 # Logic Group Matrix for Home Assistant
 
-Add four RGB backlight entities per MATRIX ZDB5100 and a compact row for the
-standard **Entities** card. The row shows the backlights even when the room
-light is off. Its switch and more-info dialog control the existing Fibaro
-dimmer, never the LEDs.
+Add four RGB backlight entities per MATRIX ZDB5100, a **Matrix Tile** and a
+compact **Entities** row. Both dashboard controls show the backlights even
+when the room light is off. They control the existing Fibaro dimmer, never
+the LEDs.
 
 This integration targets **Home Assistant Core 2026.12.3**, its built-in
 Fibaro integration and `pyfibaro` 0.8.6. No extra hub credentials, polling,
@@ -20,7 +20,7 @@ Fibaro APIs and HA's `ha-entity-toggle`; recheck compatibility after HA upgrades
 4. Open **Settings → Devices & services → Add integration**, choose **Logic
    Group Matrix** and select your existing Fibaro hub. Refresh the browser.
 
-The integration registers the bundled dashboard row automatically. No separate
+The integration registers the bundled icons, tile and row automatically. No separate
 resource or `www` copy is needed. Updates use the same Marketplace entry.
 If upgrading from the manual 0.1.0 installation, remove the old
 `/local/matrix-entity-row.js` dashboard resource before refreshing.
@@ -31,8 +31,34 @@ to `/config/custom_components/logic_group_matrix`, restart HA and follow step 4.
 
 ## Dashboard
 
-Add a manual card, replacing `light.room_spots` with the original dimmer's
-entity ID:
+### Automatic area tiles
+
+Each Matrix backlight has a default four-square icon. The filled square marks
+its physical position (1 and 2 across the top, 3 and 4 below). Home Assistant
+colors the icon for that one light and keeps its usual slider and actions.
+No dashboard edits are required. After an upgrade restart HA and refresh your
+browser. If an entity already has a custom icon, clear that override to see the
+new default, or select `lgmatrix:button-1` through `lgmatrix:button-4` manually.
+
+### Matrix Tile for editable dashboards
+
+Choose **Add card → Matrix Tile** and pick the original Fibaro room dimmer.
+Alternatively use a manual card, replacing `light.room_spots` with your dimmer:
+
+```yaml
+type: custom:matrix-tile
+entity: light.room_spots
+name: Lys
+```
+
+The icon shows all four LED colors. Tap it to toggle the room light, tap the
+name or state for more info, or move the slider to dim the room (zero turns
+it off). The default size in a Sections dashboard is six columns by two rows.
+This card does not replace the four individual tiles in generated areas.
+
+### Compact Entities row
+
+Use the same room dimmer in an Entities card:
 
 ```yaml
 type: entities
@@ -44,7 +70,7 @@ entities:
     order: [1, 2, 3, 4]
 ```
 
-`name` and `order` are optional. `order` lists endpoint numbers in top-left,
+For both controls, `name` and `order` are optional. `order` lists endpoint numbers in top-left,
 top-right, bottom-left, bottom-right order. A diagonal mark means missing or
 unavailable, not off. If you rename the dimmer entity ID, reload **Logic Group
 Matrix** to refresh the association and edit the row's `entity`.
@@ -100,13 +126,14 @@ data:
 [native blinking](https://logic-group.dk/forstaa-den-udvidede-lysdiodestyring-i-matrix-zdb5100-elementor/).
 HA schedules one restore command. A new steady color supersedes it. Timers
 are not persistent: if HA or the network goes down mid-blink, send a steady
-RGB color when reconnected. Native blinking still needs verification on an HC3.
+RGB color when reconnected. Native blinking has been confirmed on an HC3.
 
 ## Checks
 
 Run `python3.13 -B -m unittest discover -s tests -v` for offline tests with a
 simulated HA runtime and transport. Open [tests/row.html](tests/row.html) in a
-browser for an offline row preview and checks with a stand-in toggle.
+browser for offline previews and checks of the position icons, tile and row
+with simulated lights and a stand-in toggle.
 
 For a first live check, compare one switch with the four new backlights.
 Record its original color, try a low-intensity color and restore it. Check the
