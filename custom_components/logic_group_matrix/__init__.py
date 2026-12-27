@@ -19,6 +19,13 @@ DOMAIN = "logic_group_matrix"
 PLATFORMS = (Platform.LIGHT,)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 MatrixEntry = ConfigEntry[FibaroController]
+RGB_COLOR = vol.All(vol.Coerce(tuple), vol.ExactSequence((cv.byte,) * 3))
+INTERVAL = vol.All(vol.Coerce(float), vol.In([i / 10 for i in range(1, 16)]))
+COLOR_FIELDS = {
+    vol.Required("rgb_color"): RGB_COLOR,
+    vol.Optional("brightness"): cv.byte,
+}
+KEY = vol.Optional("key", default="default")
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
@@ -31,24 +38,34 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     version = async_get_loaded_integration(hass, DOMAIN).version
     add_extra_js_url(hass, f"{url}?v={version}")
 
-    service.async_register_platform_entity_service(
-        hass,
-        DOMAIN,
-        "blink",
-        entity_domain=Platform.LIGHT,
-        func="async_blink",
-        schema={
-            vol.Required("rgb_color"): vol.All(
-                vol.Coerce(tuple), vol.ExactSequence((cv.byte,) * 3)
-            ),
-            vol.Optional("interval", default=0.5): vol.All(
-                vol.Coerce(float), vol.In([i / 10 for i in range(1, 16)])
-            ),
+    actions = {
+        "blink": {
+            vol.Required("rgb_color"): RGB_COLOR,
+            vol.Optional("interval", default=0.5): INTERVAL,
             vol.Optional("duration", default=5): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=300)
             ),
         },
-    )
+        "set_backlight": {
+            **COLOR_FIELDS,
+            vol.Optional("mode", default="direct"): vol.In(["direct", "active", "passive"]),
+        },
+        "override": {
+            **COLOR_FIELDS,
+            KEY: cv.slug,
+            vol.Optional("priority", default=50): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=100)
+            ),
+            vol.Optional("duration"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+            vol.Optional("interval"): INTERVAL,
+        },
+        "clear_override": {KEY: cv.slug},
+    }
+    for name, schema in actions.items():
+        service.async_register_platform_entity_service(
+            hass, DOMAIN, name, entity_domain=Platform.LIGHT,
+            func=f"async_{name}", schema=schema,
+        )
     return True
 
 

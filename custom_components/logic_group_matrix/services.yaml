@@ -1,21 +1,82 @@
-blink:
-  target:
+set_backlight:
+  target: &matrix_target
     entity:
       integration: logic_group_matrix
       domain: light
   fields:
-    rgb_color:
+    rgb_color: &rgb
       required: true
       selector:
         color_rgb:
-    interval:
-      default: 0.5
+    brightness: &brightness
       selector:
         number:
-          min: 0.1
-          max: 1.5
-          step: 0.1
+          min: 0
+          max: 255
+          step: 1
+          mode: slider
+    advanced:
+      collapsed: true
+      fields:
+        mode:
+          default: direct
+          selector:
+            select:
+              options:
+                - label: Now
+                  value: direct
+                - label: When active
+                  value: active
+                - label: When idle
+                  value: passive
+override:
+  target: *matrix_target
+  fields:
+    rgb_color: *rgb
+    brightness: *brightness
+    duration:
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
           unit_of_measurement: s
+    advanced:
+      collapsed: true
+      fields:
+        key: &key
+          default: default
+          selector:
+            text:
+        priority:
+          default: 50
+          selector:
+            number:
+              min: 0
+              max: 100
+              step: 1
+              mode: slider
+        interval:
+          selector: &interval_selector
+            number:
+              min: 0.1
+              max: 1.5
+              step: 0.1
+              unit_of_measurement: s
+clear_override:
+  target: *matrix_target
+  fields:
+    advanced:
+      collapsed: true
+      fields:
+        key: *key
+blink:
+  target: *matrix_target
+  fields:
+    rgb_color: *rgb
+    interval:
+      selector: *interval_selector
+      default: 0.5
     duration:
       default: 5
       selector:

@@ -79,8 +79,8 @@ Matrix** to refresh the association and edit the row's `entity`.
 
 - Groups enabled devices by Logic Group parent, requiring exactly four color
   controllers on endpoints 1–4 and one dimmer on endpoint 5. Skips incomplete
-  or ambiguous groups. It does not change Z-Wave parameters or send commands
-  on setup.
+  or ambiguous groups. It does not change Z-Wave parameters. Discovery is
+  read-only; a previously timed color may be due for restoration on startup.
 - Adds **Backlight 1** through **Backlight 4** to each matching parent. Existing
   Fibaro entities are untouched. Use the new entities for LED actions. These
   are real lights: check any automations targeting all lights or an entire
@@ -96,6 +96,25 @@ Matrix** to refresh the association and edit the row's `entity`.
 
 ### Actions
 
+For everyday use, open the button's **Backlight** light in Home Assistant
+and choose a color or move the brightness slider. No extra setup is needed.
+
+In the automation editor, search for **Logic Group Matrix**:
+
+| Action | Use it to |
+| --- | --- |
+| Set button color | Pick a color and optionally adjust brightness. |
+| Show a temporary color | Choose a color and how many seconds to show it. Leave the duration blank to keep it until cleared. |
+| Clear temporary color | Return to the latest regular color. |
+| Blink a Matrix backlight | Flash a color briefly, then return to the previous indication. |
+
+Select individual Matrix lights or assign a Home Assistant label to several
+of them and use that label as the target. A color chosen while a temporary
+color is showing takes effect when the temporary color ends.
+
+<details>
+<summary>Advanced settings and YAML examples</summary>
+
 Replace the example target below with a **new Matrix backlight**, not the
 original Fibaro LED entity. Use ordinary `light.turn_off` to send black.
 
@@ -106,6 +125,49 @@ target:
 data:
   rgb_color: [0, 0, 255]
   brightness: 64
+```
+
+**Set button color** defaults to `direct` (Now). Under **Advanced**, choose
+`active` (When active) or `passive` (When idle) to set those colors independently.
+The switch's own indication settings determine when it uses each one. The
+active setting does not turn on the LED in the dashboard. The idle setting
+becomes the regular color. Omit `brightness` to send the exact RGB channels;
+otherwise the brightest channel is scaled to `brightness` (0–255).
+
+```yaml
+action: logic_group_matrix.set_backlight
+target:
+  label_id: example_buttons
+data:
+  rgb_color: [0, 100, 255]
+  mode: passive
+  brightness: 12
+```
+
+Active and idle colors, temporary colors and blinking require extended LED
+control (parameter 10 = 1). **Show a temporary color** accepts a `key`
+(default `default`) so different automations can be cleared independently.
+Reusing a key replaces its color and timer. Highest `priority` wins (0–100,
+default 50), with the newest winning a tie. Lower priorities still expire
+while hidden. Set `interval` only if the temporary color should blink.
+
+```yaml
+action: logic_group_matrix.override
+target:
+  entity_id: light.example_backlight_1
+data:
+  rgb_color: [64, 16, 0]
+  duration: 30
+  key: reminder
+  priority: 60
+```
+
+```yaml
+action: logic_group_matrix.clear_override
+target:
+  entity_id: light.example_backlight_1
+data:
+  key: reminder
 ```
 
 When parameter 10 reports `1`, the light also offers a five-second **Blink**
@@ -122,11 +184,24 @@ data:
 ```
 
 `interval` is the time in seconds for **each** on or off phase (0.1–1.5 in
-0.1 steps). `duration` is 1–300 seconds. The fourth channel requests
+0.1 steps). For `blink`, `duration` is 1–300 seconds. The fourth channel requests
 [native blinking](https://logic-group.dk/forstaa-den-udvidede-lysdiodestyring-i-matrix-zdb5100-elementor/).
-HA schedules one restore command. A new steady color supersedes it. Timers
-are not persistent: if HA or the network goes down mid-blink, send a steady
-RGB color when reconnected. Native blinking has been confirmed on an HC3.
+The Blink effect temporarily takes precedence over named colors. Ordinary
+light controls cancel that effect, not named overrides. Clear a named override
+with its key. A different direct color reported by the hub supersedes overrides.
+
+The integration paces commands per hub (at least 100 ms between requests)
+and skips unchanged colors. Changes to active and idle colors are deferred
+until the last override ends. The attributes `matrix_active_rgb` and
+`matrix_passive_rgb` show the last known settings, not measured light levels.
+
+Home Assistant saves requested colors and expiration times with its restore
+state. On a normal restart the integration resumes matching overrides and
+restores expired ones when the device is available. Unexpected power loss
+can lose recent changes. A failed timed restore is retried with increasing
+delays. If necessary, clear the temporary color and choose a steady color.
+
+</details>
 
 ## Checks
 

@@ -14,6 +14,37 @@
     }
   },
   "services": {
+    "set_backlight": {
+      "name": "Set button color",
+      "description": "Choose a color for one or more buttons.",
+      "sections": { "advanced": { "name": "Advanced" } },
+      "fields": {
+        "mode": { "name": "When to show the color", "description": "Active and idle colors require extended LED control (parameter 10)." },
+        "rgb_color": { "name": "Color" },
+        "brightness": { "name": "Brightness", "description": "Leave blank to use the chosen color as is." }
+      }
+    },
+    "override": {
+      "name": "Show a temporary color",
+      "description": "Show a color for a set duration or until cleared.",
+      "sections": { "advanced": { "name": "Advanced" } },
+      "fields": {
+        "key": { "name": "Key", "description": "Use lowercase letters, numbers and underscores. Reusing a key replaces its override." },
+        "rgb_color": { "name": "Color" },
+        "brightness": { "name": "Brightness", "description": "Leave blank to use the chosen color as is." },
+        "priority": { "name": "Priority", "description": "Highest wins. The newest wins a tie." },
+        "duration": { "name": "Duration", "description": "Seconds until expiry. Omit to keep the override until cleared." },
+        "interval": { "name": "Blink half-period", "description": "Seconds per on or off phase. Omit for steady color." }
+      }
+    },
+    "clear_override": {
+      "name": "Clear temporary color",
+      "description": "Return the button to its previous color or the latest one you set.",
+      "sections": { "advanced": { "name": "Advanced" } },
+      "fields": {
+        "key": { "name": "Key", "description": "Use the same key as the override to remove." }
+      }
+    },
     "blink": {
       "name": "Blink a Matrix backlight",
       "description": "Blink locally on the switch, then restore its previous color. Requires parameter 10 = 1.",
