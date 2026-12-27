@@ -49,6 +49,31 @@ and extended LED control (parameter 10 = 1).
 Blueprints are separate from Marketplace updates. Use **Re-import blueprint**
 on the Blueprints page to update all automations based on this file.
 
+## Automation blueprint: Electricity price indicator
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmsvinth%2Fha-logic-group-matrix%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmatrix_electricity_price.yaml)
+
+Import the [blueprint](blueprints/automation/matrix_electricity_price.yaml),
+choose a Matrix switch and the **hourly** Energi Data Service price sensor,
+then save and **Run actions**. Requires Logic Group Matrix **0.4.0+** and
+extended LED control. Exclude this switch from other idle color schedules.
+Press feedback and room lights are unchanged.
+
+| Left | Right |
+| --- | --- |
+| 1 · Current hour | 2 · Next hour |
+| 3 · In two hours | 4 · In three hours |
+
+Green means the lower 30% of prices, red the upper 30%, and yellow the middle.
+These are relative ranks, not fixed price limits. Ties share the average rank.
+Adjust the thresholds under **Advanced**. Missing hours show dim amber.
+
+The automation reads timestamped `hour` and `price` values from `raw_today`.
+It includes `raw_tomorrow` only when `tomorrow_valid` is true and entries
+match tomorrow's local date. There is no fixed publication time. It updates
+on sensor changes (including attributes), on the hour and at HA startup.
+Use a sensor configured for hourly prices, not quarter-hourly intervals.
+
 ## Dashboard
 
 ### Automatic area tiles

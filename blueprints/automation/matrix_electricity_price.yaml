@@ -1,0 +1,133 @@
+blueprint:
+  name: Matrix – Electricity price indicator
+  description: >-
+    Show this hour and the next three hours on buttons 1–4. Green is cheap,
+    yellow is typical, red is expensive and dim amber means missing data.
+    Compares today's hourly prices, adding tomorrow when published.
+    Requires Logic Group Matrix 0.4.0+, extended LED control and an hourly
+    Energi Data Service price sensor. Reserve the switch's idle colors for
+    this automation.
+  domain: automation
+  author: msvinth
+  source_url: https://github.com/msvinth/ha-logic-group-matrix/blob/main/blueprints/automation/matrix_electricity_price.yaml
+  homeassistant:
+    min_version: 2026.12.3
+  input:
+    matrix:
+      name: Matrix switch
+      selector:
+        device:
+          entity:
+            integration: logic_group_matrix
+            domain: light
+    price_sensor:
+      name: Electricity price
+      description: Choose the hourly price sensor, not the CO2 sensor.
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            integration: energidataservice
+    brightness:
+      name: Brightness
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    advanced:
+      name: Advanced
+      collapsed: true
+      input:
+        cheap:
+          name: Green at or below this percentile
+          default: 30
+          selector:
+            number:
+              min: 1
+              max: 49
+              unit_of_measurement: "%"
+        expensive:
+          name: Red at or above this percentile
+          default: 70
+          selector:
+            number:
+              min: 51
+              max: 99
+              unit_of_measurement: "%"
+
+mode: queued
+triggers:
+  # Include attribute-only changes: tomorrow can arrive without a price change.
+  - trigger: state
+    entity_id: !input price_sensor
+  - trigger: time_pattern
+    minutes: "0"
+    seconds: "0"
+  - trigger: homeassistant
+    event: start
+
+actions:
+  - variables:
+      matrix: !input matrix
+      sensor: !input price_sensor
+      brightness: !input brightness
+      cheap: !input cheap
+      expensive: !input expensive
+  - variables:
+      buttons: >-
+        {% set ns = namespace(buttons=[]) %}
+        {% set lights = integration_entities('logic_group_matrix') %}
+        {% for entity in device_entities(matrix) if entity in lights %}
+          {% set n = state_attr(entity, 'matrix_button') %}
+          {% if n in [1, 2, 3, 4] %}
+            {% set ns.buttons = ns.buttons + [dict(entity=entity, offset=n-1)] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.buttons | sort(attribute='offset') }}
+      colors: >-
+        {% set start = today_at() %}
+        {% set bounds = [as_timestamp(start), as_timestamp(start + timedelta(days=1)),
+                         as_timestamp(start + timedelta(days=2))] %}
+        {% set hour = bounds[0] + ((as_timestamp(now()) - bounds[0]) // 3600) * 3600 %}
+        {% set today = state_attr(sensor, 'raw_today') or [] %}
+        {% set tomorrow = (state_attr(sensor, 'raw_tomorrow') or [])
+                          if state_attr(sensor, 'tomorrow_valid') == true else [] %}
+        {% set ns = namespace(rows=[], colors=[]) %}
+        {% for day in [today, tomorrow] if is_number(states(sensor)) %}
+          {% set i = loop.index0 %}
+          {% for row in day if row is mapping and is_number(row.get('price')) %}
+            {% set ts = as_timestamp(row.get('hour'), none) %}
+            {% if ts is not none and bounds[i] <= ts < bounds[i+1] and (ts - bounds[0]) % 3600 == 0 %}
+              {% set ns.rows = ns.rows + [(ts | int, row.price | float)] %}
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+        {% set prices = dict(ns.rows) %}
+        {% set values = prices.values() | list %}
+        {% set level = (brightness * 255 / 100) | round(0, 'common') | int %}
+        {% for offset in range(4) %}
+          {% set price = prices.get(hour + offset * 3600) %}
+          {% if price is none or values | count < 2 %}
+            {% set rgb = [[level, 12] | min, [level // 3, 4] | min, 0] %}
+          {% else %}
+            {% set lower = values | select('lt', price) | list | count %}
+            {% set equal = values | select('eq', price) | list | count %}
+            {% set rank = 100 * (lower + (equal - 1) / 2) / (values | count - 1) %}
+            {% set rgb = [0, level, 0] if rank <= cheap else
+                         [level, 0, 0] if rank >= expensive else [level, level, 0] %}
+          {% endif %}
+          {% set ns.colors = ns.colors + [rgb] %}
+        {% endfor %}
+        {{ ns.colors }}
+  - repeat:
+      for_each: "{{ buttons }}"
+      sequence:
+        - action: logic_group_matrix.set_backlight
+          target:
+            entity_id: "{{ repeat.item.entity }}"
+          data:
+            mode: passive
+            rgb_color: "{{ colors[repeat.item.offset] }}"
